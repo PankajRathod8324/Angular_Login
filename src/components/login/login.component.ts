@@ -405,9 +405,8 @@ export class LoginComponent {
 
     this.errorMessage = '';
     
-    this.authService.login(credentials).subscribe({
-      next: (response) => {
-        console.log('Login successful:', response);
+    this.authService.login(credentials, this.loginForm.value.rememberMe).subscribe({
+      next: () => {
         this.router.navigate(['/dashboard']);
       },
       error: (error) => {

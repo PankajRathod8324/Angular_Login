@@ -33,6 +33,7 @@ import { RegisterData } from '../../models/user.interface';
               <div class="error-message" *ngIf="isFieldInvalid('firstName')">
                 <span *ngIf="registerForm.get('firstName')?.errors?.['required']">First name is required</span>
                 <span *ngIf="registerForm.get('firstName')?.errors?.['minlength']">Must be at least 2 characters</span>
+                <span *ngIf="registerForm.get('firstName')?.errors?.['safeName']">Only letters, spaces, hyphens, and apostrophes allowed</span>
               </div>
             </div>
 
@@ -49,6 +50,7 @@ import { RegisterData } from '../../models/user.interface';
               <div class="error-message" *ngIf="isFieldInvalid('lastName')">
                 <span *ngIf="registerForm.get('lastName')?.errors?.['required']">Last name is required</span>
                 <span *ngIf="registerForm.get('lastName')?.errors?.['minlength']">Must be at least 2 characters</span>
+                <span *ngIf="registerForm.get('lastName')?.errors?.['safeName']">Only letters, spaces, hyphens, and apostrophes allowed</span>
               </div>
             </div>
           </div>
@@ -520,8 +522,8 @@ export class RegisterComponent {
 
   constructor() {
     this.registerForm = this.fb.group({
-      firstName: ['', [Validators.required, Validators.minLength(2)]],
-      lastName: ['', [Validators.required, Validators.minLength(2)]],
+      firstName: ['', [Validators.required, Validators.minLength(2), CustomValidators.safeName()]],
+      lastName: ['', [Validators.required, Validators.minLength(2), CustomValidators.safeName()]],
       email: ['', [Validators.required, Validators.email]],
       password: ['', [Validators.required, CustomValidators.passwordStrength()]],
       confirmPassword: ['', [Validators.required]],
@@ -586,8 +588,7 @@ export class RegisterComponent {
     this.errorMessage = '';
     
     this.authService.register(registerData).subscribe({
-      next: (response) => {
-        console.log('Registration successful:', response);
+      next: () => {
         this.router.navigate(['/dashboard']);
       },
       error: (error) => {
