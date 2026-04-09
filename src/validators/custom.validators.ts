@@ -55,6 +55,25 @@ export class CustomValidators {
     };
   }
 
+  /**
+   * Validates that a name field contains only safe characters (letters, spaces, hyphens, apostrophes).
+   * Prevents injection of HTML/script tags or other malicious content in name fields.
+   */
+  static safeName(): ValidatorFn {
+    return (control: AbstractControl): ValidationErrors | null => {
+      const value = control.value;
+      if (!value) {
+        return null;
+      }
+      // Allow letters (including unicode), spaces, hyphens, apostrophes, and periods
+      const safePattern = /^[\p{L}\s\-'.]+$/u;
+      if (!safePattern.test(value)) {
+        return { safeName: true };
+      }
+      return null;
+    };
+  }
+
   static emailDomain(allowedDomains: string[]): ValidatorFn {
     return (control: AbstractControl): ValidationErrors | null => {
       const email = control.value;

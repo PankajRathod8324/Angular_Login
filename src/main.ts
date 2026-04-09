@@ -49,7 +49,6 @@ export class App {
 
   constructor() {
     // Initialize the auth service to check for existing sessions
-    console.log('App initialized. Auth status:', this.authService.isAuthenticated());
   }
 }
 
