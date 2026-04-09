@@ -1,7 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { User } from '../../models/user.interface';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-dashboard',
@@ -9,39 +11,70 @@ import { AuthService } from '../../services/auth.service';
   imports: [CommonModule],
   template: `
     <div class="dashboard-container">
+      <!-- Error Notification Banner -->
+      <div class="error-banner" *ngIf="errorMessage" role="alert">
+        <div class="error-banner-content">
+          <span class="error-icon">!</span>
+          <span class="error-text">{{ errorMessage }}</span>
+          <button class="error-dismiss" (click)="dismissError()" aria-label="Dismiss error">
+            &times;
+          </button>
+        </div>
+      </div>
+
       <header class="dashboard-header">
         <div class="header-content">
           <h1>Welcome to Dashboard</h1>
           <div class="user-actions">
-            <div class="user-info" *ngIf="authService.getCurrentUser() as user">
-              <span class="user-name">{{ user.firstName }} {{ user.lastName }}</span>
-              <span class="user-email">{{ user.email }}</span>
+            <div class="user-info" *ngIf="currentUser">
+              <span class="user-name">{{ currentUser.firstName }} {{ currentUser.lastName }}</span>
+              <span class="user-email">{{ currentUser.email }}</span>
             </div>
-            <button class="logout-btn" (click)="logout()">
-              Logout
+            <button class="logout-btn" (click)="logout()" [disabled]="isLoggingOut">
+              <span *ngIf="!isLoggingOut">Logout</span>
+              <span *ngIf="isLoggingOut">Logging out...</span>
             </button>
           </div>
         </div>
       </header>
 
       <main class="dashboard-main">
-        <div class="welcome-card">
-          <h2>🎉 Authentication Successful!</h2>
+        <!-- User data unavailable warning -->
+        <div class="warning-card" *ngIf="!currentUser && !isLoadingUser">
+          <div class="warning-icon">!</div>
+          <h3>Unable to Load User Data</h3>
+          <p>We couldn't retrieve your profile information. Your session may have expired or become invalid.</p>
+          <button class="action-btn primary" (click)="retryLoadUser()">
+            Retry
+          </button>
+          <button class="action-btn secondary" (click)="logout()">
+            Sign In Again
+          </button>
+        </div>
+
+        <!-- Loading state -->
+        <div class="loading-card" *ngIf="isLoadingUser">
+          <div class="spinner"></div>
+          <p>Loading your dashboard...</p>
+        </div>
+
+        <div class="welcome-card" *ngIf="currentUser">
+          <h2>Authentication Successful!</h2>
           <p>You have successfully logged in to the application.</p>
           
-          <div class="user-details" *ngIf="authService.getCurrentUser() as user">
+          <div class="user-details">
             <h3>User Information:</h3>
             <div class="detail-item">
-              <strong>Name:</strong> {{ user.firstName }} {{ user.lastName }}
+              <strong>Name:</strong> {{ currentUser.firstName }} {{ currentUser.lastName }}
             </div>
             <div class="detail-item">
-              <strong>Email:</strong> {{ user.email }}
+              <strong>Email:</strong> {{ currentUser.email }}
             </div>
             <div class="detail-item">
-              <strong>User ID:</strong> {{ user.id }}
+              <strong>User ID:</strong> {{ currentUser.id }}
             </div>
             <div class="detail-item">
-              <strong>Member since:</strong> {{ user.createdAt | date:'medium' }}
+              <strong>Member since:</strong> {{ currentUser.createdAt | date:'medium' }}
             </div>
           </div>
 
@@ -55,7 +88,7 @@ import { AuthService } from '../../services/auth.service';
           </div>
         </div>
 
-        <div class="features-grid">
+        <div class="features-grid" *ngIf="currentUser">
           <div class="feature-card">
             <div class="feature-icon">🔐</div>
             <h3>Secure Authentication</h3>
@@ -87,6 +120,143 @@ import { AuthService } from '../../services/auth.service';
     .dashboard-container {
       min-height: 100vh;
       background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    }
+
+    .error-banner {
+      background: #fef2f2;
+      border-bottom: 2px solid #ef4444;
+      padding: 12px 0;
+      animation: slideDown 0.3s ease-out;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-100%);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .error-banner-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .error-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      background: #ef4444;
+      color: white;
+      border-radius: 50%;
+      font-size: 14px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .error-text {
+      flex: 1;
+      color: #991b1b;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .error-dismiss {
+      background: none;
+      border: none;
+      color: #991b1b;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 4px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .error-dismiss:hover {
+      background: #fee2e2;
+    }
+
+    .warning-card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      padding: 40px 32px;
+      margin-bottom: 32px;
+      text-align: center;
+      border-top: 4px solid #f59e0b;
+    }
+
+    .warning-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      background: #fef3c7;
+      color: #d97706;
+      border-radius: 50%;
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .warning-card h3 {
+      color: #1f2937;
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0 0 12px 0;
+    }
+
+    .warning-card p {
+      color: #6b7280;
+      font-size: 15px;
+      margin: 0 0 24px 0;
+      line-height: 1.5;
+    }
+
+    .warning-card .action-btn {
+      margin: 0 8px;
+    }
+
+    .loading-card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      padding: 48px 32px;
+      margin-bottom: 32px;
+      text-align: center;
+    }
+
+    .loading-card p {
+      color: #6b7280;
+      font-size: 16px;
+      margin: 16px 0 0 0;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid #e5e7eb;
+      border-top: 3px solid #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
     }
 
     .dashboard-header {
@@ -146,9 +316,15 @@ import { AuthService } from '../../services/auth.service';
       transition: all 0.2s ease;
     }
 
-    .logout-btn:hover {
+    .logout-btn:hover:not(:disabled) {
       background: #dc2626;
       transform: translateY(-1px);
+    }
+
+    .logout-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+      transform: none;
     }
 
     .dashboard-main {
@@ -315,25 +491,101 @@ import { AuthService } from '../../services/auth.service';
       .features-grid {
         grid-template-columns: 1fr;
       }
+
+      .warning-card .action-btn {
+        display: block;
+        margin: 8px auto;
+      }
     }
   `]
 })
-export class DashboardComponent {
+export class DashboardComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   public authService = inject(AuthService);
 
+  currentUser: User | null = null;
+  errorMessage = '';
+  isLoggingOut = false;
+  isLoadingUser = false;
+
+  private userSubscription: Subscription | null = null;
+  private errorDismissTimer: ReturnType<typeof setTimeout> | null = null;
+
+  ngOnInit(): void {
+    this.loadUser();
+  }
+
+  ngOnDestroy(): void {
+    if (this.userSubscription) {
+      this.userSubscription.unsubscribe();
+    }
+    this.clearErrorTimer();
+  }
+
+  private loadUser(): void {
+    this.isLoadingUser = true;
+    this.userSubscription = this.authService.currentUser$.subscribe({
+      next: (user) => {
+        this.currentUser = user;
+        this.isLoadingUser = false;
+
+        if (!user) {
+          this.showError('Your session data could not be loaded. Please try signing in again.');
+        }
+      },
+      error: (err) => {
+        this.isLoadingUser = false;
+        this.showError('An unexpected error occurred while loading your profile. Please try again.');
+        console.error('Failed to load user data:', err);
+      }
+    });
+  }
+
+  retryLoadUser(): void {
+    this.dismissError();
+    this.loadUser();
+  }
+
   logout(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
+    this.isLoggingOut = true;
+    try {
+      this.authService.logout();
+      this.router.navigate(['/login']).catch(() => {
+        this.isLoggingOut = false;
+        this.showError('Unable to redirect to the login page. Please try refreshing the browser.');
+      });
+    } catch (err) {
+      this.isLoggingOut = false;
+      this.showError('Something went wrong while logging out. Please try again.');
+      console.error('Logout failed:', err);
+    }
   }
 
   goToProfile(): void {
-    // In a real app, this would navigate to a profile page
-    alert('Profile page - Feature coming soon!');
+    this.showError('The Profile page is not available yet. This feature is coming soon!');
   }
 
   goToSettings(): void {
-    // In a real app, this would navigate to a settings page
-    alert('Settings page - Feature coming soon!');
+    this.showError('The Settings page is not available yet. This feature is coming soon!');
+  }
+
+  showError(message: string): void {
+    this.errorMessage = message;
+    this.clearErrorTimer();
+    this.errorDismissTimer = setTimeout(() => {
+      this.errorMessage = '';
+    }, 8000);
+  }
+
+  dismissError(): void {
+    this.errorMessage = '';
+    this.clearErrorTimer();
+  }
+
+  private clearErrorTimer(): void {
+    if (this.errorDismissTimer) {
+      clearTimeout(this.errorDismissTimer);
+      this.errorDismissTimer = null;
+    }
   }
 }
